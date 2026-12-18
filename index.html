@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05080a">
+<title>SAT-7 // Бақылау жүйесі</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#05080a;color:#cfe9ee;font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,"Courier New",monospace;-webkit-text-size-adjust:100%}
+.wrap{max-width:1100px;margin:0 auto;padding:12px 12px 40px}
+header{display:flex;align-items:center;gap:10px;padding:8px 2px 14px;flex-wrap:wrap}
+.logo{font-weight:700;letter-spacing:.18em;color:#46f5ff;font-size:15px}
+.logo b{color:#39ff88}
+.pill{margin-left:auto;font-size:11px;letter-spacing:.12em;padding:5px 10px;border:1px solid rgba(57,255,136,.4);border-radius:999px;color:#39ff88}
+.pill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#39ff88;margin-right:6px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.15}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:#071014;border:1px solid rgba(70,245,255,.16);border-radius:10px;padding:10px}
+.card h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.2em;color:#46f5ff;text-transform:uppercase}
+#log{height:190px;overflow-y:auto;font-size:12px;line-height:1.55}
+.ln{white-space:pre-wrap;word-break:break-word}
+.ln.ok{color:#39ff88}
+.ln.warn{color:#ffc24d}
+.ln.dim{color:#5d7f88}
+.startbtn{grid-column:1/-1;width:100%;padding:14px;font:inherit;font-size:14px;letter-spacing:.15em;color:#39ff88;background:rgba(57,255,136,.07);border:1px solid rgba(57,255,136,.5);border-radius:10px;cursor:pointer;text-transform:uppercase}
+.startbtn:active{background:rgba(57,255,136,.2)}
+.startbtn[disabled]{opacity:.5;cursor:default}
+.mapbox iframe{width:100%;height:290px;border:0;border-radius:8px;filter:invert(.92) hue-rotate(180deg) saturate(.65);background:#0a1519}
+.coords{margin-top:8px;font-size:12px;color:#8fd9e6;min-height:18px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}
+.kv span:nth-child(odd){color:#6f97a1}
+.kv span:nth-child(even){color:#d7f3f8;word-break:break-word}
+.camwrap{position:relative;border-radius:8px;overflow:hidden;border:1px solid rgba(70,245,255,.2)}
+.camwrap canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.camover{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.rec{position:absolute;top:8px;left:8px;font-size:11px;color:#ff5a5a;letter-spacing:.1em}
+.rec i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a5a;margin-right:5px;animation:blink .9s infinite}
+.ts{position:absolute;bottom:8px;right:8px;font-size:11px;color:#9fe9f4}
+.dot{position:fixed;right:18px;bottom:18px;width:14px;height:14px;border-radius:50%;background:#0b171c;border:1px solid rgba(70,245,255,.45);opacity:.5;cursor:pointer;z-index:40}
+.dot:hover{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(1,4,6,.82);display:none;align-items:center;justify-content:center;padding:18px;z-index:60}
+.modal.show{display:flex}
+.modalbox{max-width:480px;background:#081216;border:1px solid rgba(57,255,136,.35);border-radius:12px;padding:18px;font-size:13px;line-height:1.6}
+.modalbox h3{margin:0 0 8px;color:#39ff88;letter-spacing:.16em;font-size:13px}
+.modalbox ul{margin:8px 0 12px;padding-left:18px}
+.modalbox li{margin:4px 0}
+.modalbox button{margin-top:6px;padding:9px 16px;font:inherit;color:#39ff88;background:rgba(57,255,136,.08);border:1px solid rgba(57,255,136,.5);border-radius:8px;cursor:pointer}
+#boot{position:fixed;inset:0;background:#05080a;display:flex;align-items:center;justify-content:center;z-index:80;transition:opacity .45s}
+#boot.hide{opacity:0;pointer-events:none}
+.bootbox{width:min(92vw,520px);font-size:13px}
+.brand{font-size:26px;letter-spacing:.3em;color:#46f5ff;margin-bottom:14px}
+.brand b{color:#39ff88}
+#bootLines div{margin:3px 0;color:#8fd9e6}
+#bootLines .ok{color:#39ff88}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+ <header>
+  <div class="logo">SAT<b>-7</b> · БАҚЫЛАУ ЖҮЙЕСІ</div>
+  <div class="pill"><i></i>ҚОСЫЛДЫ</div>
+ </header>
+ <div class="grid">
+  <button id="startBtn" class="startbtn">&gt; БАҚЫЛАУДЫ БАСТАУ</button>
+
+  <section class="card">
+   <h2>Терминал</h2>
+   <div id="log"></div>
+  </section>
+
+  <section class="card mapbox">
+   <h2>Спутниктік карта</h2>
+   <iframe id="mapFrame" title="Карта" src="about:blank"></iframe>
+   <div class="coords" id="coords">Орналасу күтілуде...</div>
+  </section>
+
+  <section class="card">
+   <h2>Құрылғы профилі</h2>
+   <div class="kv">
+    <span>Құрылғы</span><span id="kDevice">—</span>
+    <span>Экран</span><span id="kScreen">—</span>
+    <span>Тіл</span><span id="kLang">—</span>
+    <span>Ядро саны</span><span id="kCores">—</span>
+    <span>Жады</span><span id="kMem">—</span>
+    <span>Батарея</span><span id="kBatt">—</span>
+    <span>Желі</span><span id="kNet">—</span>
+    <span>Уақыт белдеуі</span><span id="kTz">—</span>
+   </div>
+  </section>
+
+  <section class="card">
+   <h2>Камера · тікелей эфир</h2>
+   <div class="camwrap">
+    <canvas id="cam" width="160" height="120"></canvas>
+    <div class="camover"></div>
+    <div class="rec"><i></i>REC</div>
+    <div class="ts" id="camTs"></div>
+   </div>
+  </section>
+ </div>
+</div>
+
+<div class="dot" id="dot" title="Не бұл?"></div>
+
+<div class="modal" id="modal">
+ <div class="modalbox">
+  <h3>БҰЛ БЕТ — ПРАНК</h3>
+  <p>SAT-7 — ойдан шығарылған «бақылау жүйесінің» интерфейсі. Ешқандай телефон бақыланбайды.</p>
+  <ul>
+   <li>Нақты деректер: GPS координаттары (браузер рұқсатымен), құрылғы туралы ашық ақпарат (браузер, экран, батарея), IP арқылы шамамен орналасу.</li>
+   <li>«Камера», терминал жолдары және қозғалыс хабарламалары — толықтай жасанды.</li>
+   <li>Барлық өңдеу браузерде ғана жүреді, деректер ешқайда жіберілмейді және сақталмайды.</li>
+  </ul>
+  <button id="closeModal">Түсінікті</button>
+ </div>
+</div>
+
+<div id="boot">
+ <div class="bootbox">
+  <div class="brand">SAT<b>-7</b></div>
+  <div id="bootLines"></div>
+ </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const logBox = $('log');
+
+function ts(){ return new Date().toTimeString().slice(0,8); }
+function log(msg, cls){
+  const el = document.createElement('div');
+  el.className = 'ln' + (cls ? ' ' + cls : '');
+  el.textContent = ts() + ' ' + msg;
+  logBox.appendChild(el);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+let ac;
+function beep(freq, dur){
+  try{
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.value = 0.03;
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur);
+  }catch(e){}
+}
+
+/* ---------- Жүктелу экраны ---------- */
+const bootLines = [
+ '> спутниктік байланыс орнатылуда .....',
+ '> оператор: KK-7741 тіркелді',
+ '> құрылғы іздестірілуде ...............',
+ '> құрылғы желіде: ИӘ',
+ '> шифрлеу кілті: AES-256 (имитация)',
+ '> жүйе дайын.'
+];
+const bl = $('bootLines');
+bootLines.forEach((t,i)=>setTimeout(()=>{
+  const d = document.createElement('div');
+  d.textContent = t;
+  if(i === bootLines.length - 1) d.className = 'ok';
+  bl.appendChild(d);
+}, 400 + i * 420));
+
+setTimeout(()=>{
+  const b = $('boot');
+  b.classList.add('hide');
+  setTimeout(()=>b.remove(), 600);
+  log('Жүйе дайын. Бақылауды бастау үшін батырманы басыңыз.');
+  startCam();
+}, 400 + bootLines.length * 420 + 400);
+
+/* ---------- Жасанды камера ---------- */
+const cv = $('cam'), cx = cv.getContext('2d');
+let camLast = 0;
+function camFrame(t){
+  if(t - camLast > 90){ camLast = t; drawCam(); }
+  requestAnimationFrame(camFrame);
+}
+function drawCam(){
+  const w = cv.width, h = cv.height;
+  const id = cx.createImageData(w,h), d = id.data;
+  for(let i=0;i<d.length;i+=4){
+    const v = 8 + Math.random()*38;
+    d[i] = v*.5; d[i+1] = v; d[i+2] = v*.85; d[i+3] = 255;
+  }
+  cx.putImageData(id,0,0);
+  const x = w/2 + Math.sin(Date.now()/900)*26,
+        y = h/2 + Math.cos(Date.now()/1300)*14;
+  const g = cx.createRadialGradient(x,y,2,x,y,24);
+  g.addColorStop(0,'rgba(70,245,255,.32)');
+  g.addColorStop(1,'rgba(70,245,255,0)');
+  cx.fillStyle = g; cx.fillRect(x-28,y-28,56,56);
+  cx.fillStyle = 'rgba(57,255,136,.08)';
+  cx.fillRect(0,(Date.now()/18)%h,w,2);
+}
+function startCam(){
+  requestAnimationFrame(camFrame);
+  const tsEl = $('camTs');
+  const ut = ()=>{ tsEl.textContent = new Date().toLocaleTimeString('ru-RU',{hour12:false}); };
+  ut(); setInterval(ut,1000);
+}
+
+/* ---------- Құрылғы профилі ---------- */
+function fillDevice(){
+  const ua = navigator.userAgent;
+  let os = 'Белгісіз', br = 'Белгісіз';
+  if(/Android/i.test(ua)) os='Android';
+  else if(/iPhone|iPad|iPod/i.test(ua)) os='iOS';
+  else if(/Windows/i.test(ua)) os='Windows';
+  else if(/Mac OS X|Macintosh/i.test(ua)) os='macOS';
+  else if(/Linux/i.test(ua)) os='Linux';
+  if(/Edg\//.test(ua)) br='Edge';
+  else if(/OPR\//.test(ua)) br='Opera';
+  else if(/YaBrowser/.test(ua)) br='Yandex';
+  else if(/Chrome\//.test(ua)) br='Chrome';
+  else if(/Firefox\//.test(ua)) br='Firefox';
+  else if(/Safari\//.test(ua)) br='Safari';
+  $('kDevice').textContent = os + ' · ' + br;
+  $('kScreen').textContent = screen.width + '×' + screen.height + ' @' + Math.round(window.devicePixelRatio*100)/100 + 'x';
+  $('kLang').textContent = navigator.language || '—';
+  $('kCores').textContent = navigator.hardwareConcurrency || '—';
+  $('kMem').textContent = navigator.deviceMemory ? navigator.deviceMemory + ' ГБ' : '—';
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  $('kNet').textContent = c ? (c.effectiveType || 'белгісіз') : '—';
+  try{ $('kTz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || '—'; }catch(e){}
+  if(navigator.getBattery){
+    navigator.getBattery().then(b=>{
+      const upd = ()=>{ $('kBatt').textContent = Math.round(b.level*100) + '%' + (b.charging ? ' · қуатталуда' : ''); };
+      upd();
+      b.addEventListener('levelchange', upd);
+      b.addEventListener('chargingchange', upd);
+    }).catch(()=>{});
+  }
+}
+
+/* ---------- Карта ---------- */
+const mapFrame = $('mapFrame'), coordsEl = $('coords');
+function setMap(lat, lon, acc){
+  const d = 0.006;
+  const bbox = [lon-d, lat-d, lon+d, lat+d].map(v=>v.toFixed(5)).join(',');
+  mapFrame.src = 'https://www.openstreetmap.org/export/embed.html?bbox=' +
+    encodeURIComponent(bbox) + '&layer=mapnik&marker=' +
+    encodeURIComponent(lat.toFixed(6) + ',' + lon.toFixed(6));
+  coordsEl.textContent = 'Ендік: ' + lat.toFixed(6) + ' · Бойлық: ' + lon.toFixed(6) +
+    (acc ? ' · дәлдік ±' + Math.round(acc) + ' м' : '');
+}
+
+function dist(a,b){
+  const R = 6371000, r = x => x*Math.PI/180;
+  const dLat = r(b.latitude - a.latitude), dLon = r(b.longitude - a.longitude);
+  const h = Math.sin(dLat/2)**2 +
+            Math.cos(r(a.latitude))*Math.cos(r(b.latitude))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+
+/* ---------- Жасанды журнал жолдары ---------- */
+let fakeTimer = null, fakeIdx = 0;
+const fakeLines = [
+ 'Камера каналы белсенді · имитация',
+ 'Микрофон: фондық дыбыс төмен',
+ 'Қосымшалар сканерленді · имитация',
+ 'Желілік трафик: шифрланған',
+ 'Қозғалыс детекторы: күтуде',
+ 'Хабарлама талдауы · имитация'
+];
+function startFakeLines(){
+  if(fakeTimer) return;
+  fakeTimer = setInterval(()=>{
+    log('[--] ' + fakeLines[fakeIdx++ % fakeLines.length], 'dim');
+  }, 8000);
+}
+
+/* ---------- Негізгі логика ---------- */
+let lastCoords = null, mapAnchor = null;
+
+function fakeDone(){
+  const btn = $('startBtn');
+  btn.disabled = true;
+  btn.textContent = 'БАҚЫЛАУ БЕЛСЕНДІ';
+}
+
+$('startBtn').addEventListener('click', ()=>{
+  const btn = $('startBtn');
+  btn.disabled = true;
+  btn.textContent = 'ҚОСЫЛУДА...';
+  beep(880, .07);
+  log('> Құрылғы сұранысы жіберілді...');
+  fillDevice();
+  startFakeLines();
+
+  if(!('geolocation' in navigator)){
+    log('[!] Браузерде геолокация қолжетімсіз', 'warn');
+    fakeDone(); return;
+  }
+  log('> GPS рұқсаты сұралуда...');
+  navigator.geolocation.getCurrentPosition(onPos, onErr,
+    {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+});
+
+function onPos(p){
+  const c = p.coords;
+  log('[OK] GPS локациясы алынды: ' + c.latitude.toFixed(6) + ', ' +
+      c.longitude.toFixed(6) + ' (±' + Math.round(c.accuracy) + ' м)', 'ok');
+  setMap(c.latitude, c.longitude, c.accuracy);
+  mapAnchor = {latitude:c.latitude, longitude:c.longitude};
+  lastCoords = {latitude:c.latitude, longitude:c.longitude};
+  beep(1200, .06);
+  fakeDone();
+
+  navigator.geolocation.watchPosition(onWatch, null,
+    {enableHighAccuracy:true, maximumAge:5000});
+}
+
+function onWatch(p){
+  const c = p.coords;
+  const cur = {latitude:c.latitude, longitude:c.longitude};
+  if(!lastCoords){ lastCoords = cur; return; }
+  const d = dist(lastCoords, cur);
+  lastCoords = cur;
+  if(d > 15){
+    log('[ҚОЗҒАЛЫС] Объект ' + Math.round(d) + ' м жылжыды', 'warn');
+    beep(520, .12);
+    coordsEl.textContent = 'Ендік: ' + c.latitude.toFixed(6) +
+      ' · Бойлық: ' + c.longitude.toFixed(6) +
+      ' · дәлдік ±' + Math.round(c.accuracy) + ' м';
+    if(!mapAnchor || dist(mapAnchor, cur) > 60){
+      mapAnchor = cur;
+      setMap(c.latitude, c.longitude, c.accuracy);
+    }
+  }
+}
+
+function onErr(e){
+  log('[!] GPS рұқсаты берілмеді (' +
+      (e.code === 1 ? 'рұқсат жоқ' : 'қате') +
+      '). IP арқылы шамамен орналасу сұралуда...', 'warn');
+  fetchIP();
+}
+
+async function fetchIP(){
+  try{
+    const ctrl = new AbortController();
+    const tm = setTimeout(()=>ctrl.abort(), 6000);
+    const r = await fetch('https://ipapi.co/json/', {signal:ctrl.signal});
+    clearTimeout(tm);
+    if(!r.ok) throw new Error('http');
+    const j = await r.json();
+    if(typeof j.latitude !== 'number') throw new Error('no coords');
+    log('[OK] Шамамен орналасу (IP): ' + j.latitude.toFixed(4) + ', ' +
+        j.longitude.toFixed(4) + (j.city ? ' · ' + j.city : ''), 'ok');
+    setMap(j.latitude, j.longitude, 0);
+    fakeDone();
+  }catch(err){
+    log('[!] Орналасуды анықтау мүмкін болмады', 'warn');
+    fakeDone();
+  }
+}
+
+/* ---------- Пранк туралы құпия терезе ---------- */
+$('dot').addEventListener('click', ()=> $('modal').classList.add('show'));
+$('closeModal').addEventListener('click', ()=> $('modal').classList.remove('show'));
+</script>
+</body>
+</html>
